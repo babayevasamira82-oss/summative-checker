@@ -1,0 +1,6 @@
+{
+  "name": "Summativ Yoxla",
+  "description": "5-11-ci siniflər üçün 16 suallı summativ qiymətləndirmə işlərini süni intellektlə yoxlayan, səhvləri işarələyən və sinif hesabatları hazırlayan müəllim aləti.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
