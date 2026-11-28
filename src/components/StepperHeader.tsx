@@ -1,5 +1,5 @@
 import React from 'react';
-import { Download, FolderOpen, RotateCcw, ShieldCheck } from 'lucide-react';
+import { Download, FolderOpen, LogOut, RotateCcw, ShieldCheck } from 'lucide-react';
 import { WizardStep } from '../types/assessment';
 
 interface StepperHeaderProps {
@@ -9,6 +9,10 @@ interface StepperHeaderProps {
   onSaveSession: () => void;
   onLoadSessionClick: () => void;
   onResetSession: () => void;
+  teacherName: string;
+  teacherEmail: string;
+  teacherPhoto?: string;
+  onSignOut: () => void;
 }
 
 const STEPS: { id: WizardStep; shortLabel: string; fullLabel: string }[] = [
@@ -26,6 +30,10 @@ export const StepperHeader: React.FC<StepperHeaderProps> = ({
   onSaveSession,
   onLoadSessionClick,
   onResetSession,
+  teacherName,
+  teacherEmail,
+  teacherPhoto,
+  onSignOut,
 }) => {
   return (
     <div className="bg-white border-b border-slate-200">
@@ -108,7 +116,7 @@ export const StepperHeader: React.FC<StepperHeaderProps> = ({
         </div>
       </div>
 
-      {/* Workspace Toolbar: Privacy notice + JSON Load / Reset */}
+      {/* Workspace Toolbar: Privacy notice + Account + JSON Load / Reset */}
       <div className="bg-slate-50 border-t border-slate-200/80">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
           <div className="flex items-center gap-2">
@@ -117,7 +125,28 @@ export const StepperHeader: React.FC<StepperHeaderProps> = ({
               Məxfilik: Şagird adları və işləri yalnız brauzerdə qalır, heç bir serverdə saxlanılmır (yalnız süni intellekt yoxlama sorğusu istisnadır).
             </span>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <div className="flex items-center gap-2 pr-2.5 border-r border-slate-200 text-slate-700">
+              {teacherPhoto ? (
+                <img
+                  src={teacherPhoto}
+                  alt={teacherName}
+                  referrerPolicy="no-referrer"
+                  className="w-5 h-5 rounded-full object-cover border border-slate-200"
+                />
+              ) : null}
+              <span className="font-medium text-slate-800 max-w-[140px] truncate">
+                {teacherName}
+              </span>
+              {teacherEmail ? (
+                <>
+                  <span aria-hidden="true" className="text-slate-300">·</span>
+                  <span className="hidden sm:inline text-slate-500 max-w-[160px] truncate">
+                    {teacherEmail}
+                  </span>
+                </>
+              ) : null}
+            </div>
             <button
               type="button"
               onClick={onLoadSessionClick}
@@ -133,6 +162,14 @@ export const StepperHeader: React.FC<StepperHeaderProps> = ({
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Yeni yoxlama</span>
+            </button>
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:text-red-700 bg-white border border-slate-200 rounded-md hover:border-red-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Çıxış</span>
             </button>
           </div>
         </div>

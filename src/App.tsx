@@ -1,11 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, X } from 'lucide-react';
+import type { User } from 'firebase/auth';
+import { AlertCircle, CheckCircle2, Loader2, X } from 'lucide-react';
+import { AuthGate } from './components/AuthGate';
 import { Step1AnswerKey } from './components/Step1AnswerKey';
 import { Step2StudentUpload } from './components/Step2StudentUpload';
 import { Step3Grading } from './components/Step3Grading';
 import { Step4And5Review } from './components/Step4And5Review';
 import { Step6ResultsExport } from './components/Step6ResultsExport';
 import { StepperHeader } from './components/StepperHeader';
+import { signOutAccount, subscribeToAuth, syncTeacherProfile } from './firebase';
 import {
   ExamMeta,
   GradingScaleConfig,
@@ -18,7 +21,7 @@ import {
 } from './types/assessment';
 import { DEFAULT_GRADING_SCALE, createDefaultAnswerKey } from './utils/scoring';
 
-const STORAGE_KEY = 'summativ_yoxla_session_v1';
+const STORAGE_KEY_PREFIX = 'summativ_yoxla_session_v1';
 
 function createInitialMeta(): ExamMeta {
   return {
@@ -30,6 +33,9 @@ function createInitialMeta(): ExamMeta {
 }
 
 export default function App() {
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+
   const [currentStep, setCurrentStep] = useState<WizardStep>(1);
   const [examMeta, setExamMeta] = useState<ExamMeta>(createInitialMeta);
   const [answerKey, setAnswerKey] = useState<KeyQuestion[]>(() => createDefaultAnswerKey(16));
@@ -45,10 +51,42 @@ export default function App() {
 
   const sessionFileInputRef = useRef<HTMLInputElement>(null);
 
-  // Restore saved browser session on mount (if present)
+  // Subscribe to Firebase Auth state and sync teacher registration in Firestore
   useEffect(() => {
+    const unsubscribe = subscribeToAuth(async (nextUser) => {
+      setUser(nextUser);
+      setAuthReady(true);
+
+      if (nextUser) {
+        try {
+          const { isNewRegistration } = await syncTeacherProfile(nextUser);
+          if (isNewRegistration) {
+            setBanner({
+              type: 'info',
+              text: `Qeydiyyat tamamlandı! Xoş gəlmisiniz, ${nextUser.displayName || nextUser.email || 'Müəllim'}.`,
+            });
+          }
+        } catch (err) {
+          setBanner({
+            type: 'error',
+            text:
+              err instanceof Error
+                ? `Profil məlumatı sinxronizasiya olunarkən xəta baş verdi: ${err.message}`
+                : 'Profil sinxronizasiyasında xəta baş verdi.',
+          });
+        }
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const storageKey = user ? `${STORAGE_KEY_PREFIX}_${user.uid}` : STORAGE_KEY_PREFIX;
+
+  // Restore saved browser session for the active user
+  useEffect(() => {
+    if (!user) return;
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(storageKey);
       if (!raw) return;
       const parsed = JSON.parse(raw) as SessionData;
       if (parsed && parsed.version === 1) {
@@ -65,10 +103,11 @@ export default function App() {
     } catch {
       // Ignore corrupted local draft
     }
-  }, []);
+  }, [user, storageKey]);
 
   // Auto-save browser-local session (no server storage)
   useEffect(() => {
+    if (!user) return;
     try {
       const payload: SessionData = {
         version: 1,
@@ -83,11 +122,13 @@ export default function App() {
         results,
         gradingScale,
       };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      localStorage.setItem(storageKey, JSON.stringify(payload));
     } catch {
       // Ignore quota exceeded on large image batches; user can still export JSON file
     }
   }, [
+    user,
+    storageKey,
     currentStep,
     examMeta,
     answerKey,
@@ -182,10 +223,35 @@ export default function App() {
     setStudentGroups([]);
     setResults({});
     setGradingScale(DEFAULT_GRADING_SCALE);
-    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(storageKey);
     setShowResetModal(false);
     setBanner({ type: 'info', text: 'Yeni summativ yoxlama sessiyası başladıldı.' });
   };
+
+  const handleSignOut = async () => {
+    try {
+      await signOutAccount();
+      setBanner(null);
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Hesabdan çıxış zamanı xəta baş verdi.',
+      });
+    }
+  };
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-3 text-slate-600">
+        <Loader2 className="w-7 h-7 animate-spin text-blue-700" />
+        <p className="text-sm font-medium">Hesab yoxlanılır...</p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AuthGate />;
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
@@ -204,6 +270,10 @@ export default function App() {
         onSaveSession={handleSaveSessionJson}
         onLoadSessionClick={() => sessionFileInputRef.current?.click()}
         onResetSession={() => setShowResetModal(true)}
+        teacherName={user.displayName || 'Müəllim'}
+        teacherEmail={user.email || ''}
+        teacherPhoto={user.photoURL || undefined}
+        onSignOut={handleSignOut}
       />
 
       <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 py-6">
