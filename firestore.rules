@@ -19,11 +19,21 @@ service cloud.firestore {
     }
 
     function isSignedIn() {
+      return request.auth != null
+        && (request.auth.token.email_verified == true
+          || request.auth.token.firebase.sign_in_provider == 'google.com');
+    }
+
+    function isVerifiedEmailUser() {
       return request.auth != null && request.auth.token.email_verified == true;
     }
 
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedEmailUser() && request.auth.uid == userId;
     }
 
     function isValidTeacherPublicProfile(data, userId) {
@@ -72,15 +82,15 @@ service cloud.firestore {
     }
 
     match /users/{userId}/private/info {
-      allow get: if isValidId(userId) && isOwner(userId);
+      allow get: if isValidId(userId) && isVerifiedOwner(userId);
       allow create: if isValidId(userId)
-        && isOwner(userId)
+        && isVerifiedOwner(userId)
         && isValidTeacherPrivateInfo(incoming(), userId)
         && incoming().email == request.auth.token.email
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(userId)
-        && isOwner(userId)
+        && isVerifiedOwner(userId)
         && isValidTeacherPrivateInfo(incoming(), userId)
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
