@@ -14,7 +14,8 @@ function formatAuthError(err: unknown): string {
     return 'İnternet bağlantısında xəta var. Şəbəkəni yoxlayıb təkrar cəhd edin.';
   }
   if (raw.includes('unauthorized-domain')) {
-    return 'Bu domen Firebase konsolunda icazəli domenlər siyahısında deyil.';
+    const host = typeof window !== 'undefined' ? window.location.hostname : '';
+    return `Bu domen (${host}) Firebase konsolunda icazəli domenlər siyahısında deyil. Firebase Console → Authentication → Settings → Authorized domains bölməsinə "${host}" domenini əlavə edin.`;
   }
   return `Giriş zamanı xəta baş verdi: ${raw}`;
 }
